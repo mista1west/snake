@@ -279,7 +279,6 @@
       .game-controls .btn { padding: 8px 16px; font-size: 14px; }
     }
 
-    /* Для невысоких экранов (телефон в landscape) — скрываем лишнее */
     @media (max-height: 500px) {
       .menu-subtitle { display: none; }
       .menu-title { font-size: clamp(40px, 10vw, 80px); }
@@ -842,4 +841,104 @@
 
       const key = e.key;
       let newDir = null;
-      if (key === "ArrowLeft")  newDir = { x: -1
+      if (key === "ArrowLeft")  newDir = { x: -1, y: 0 };
+      if (key === "ArrowRight") newDir = { x: 1,  y: 0 };
+      if (key === "ArrowUp")    newDir = { x: 0,  y: -1 };
+      if (key === "ArrowDown")  newDir = { x: 0,  y: 1 };
+      if (key.startsWith("Arrow")) e.preventDefault();
+      if (!newDir) return;
+
+      queueDirection(newDir);
+    }
+
+    // --- Сенсорное управление: свайпы по полю ---
+    let touchStartX = null, touchStartY = null;
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", (e) => {
+      if (touchStartX === null) return;
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      touchStartX = null;
+      touchStartY = null;
+
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      const minSwipe = 24;
+
+      if (Math.max(absX, absY) < minSwipe) return;
+
+      if (absX > absY) {
+        queueDirection(dx > 0 ? { x: 1, y: 0 } : { x: -1, y: 0 });
+      } else {
+        queueDirection(dy > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 });
+      }
+    }, { passive: true });
+
+    // --- Сенсорное управление: D-pad ---
+    document.getElementById("dpad").addEventListener("pointerdown", (e) => {
+      const btn = e.target.closest("button[data-dir]");
+      if (!btn) return;
+      e.preventDefault();
+      const dirMap = {
+        up:    { x: 0,  y: -1 },
+        down:  { x: 0,  y: 1 },
+        left:  { x: -1, y: 0 },
+        right: { x: 1,  y: 0 },
+      };
+      queueDirection(dirMap[btn.dataset.dir]);
+    });
+
+    function endGame() {
+      gameOver = true;
+      cancelAnimationFrame(rafId);
+      if (score > loadBest(currentLevel)) saveBest(currentLevel, score);
+      bestEl.textContent = "Рекорд: " + loadBest(currentLevel);
+      draw(0);
+    }
+
+    // ========== Кнопки ==========
+    document.getElementById("btn-play").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      startGame(currentLevel);
+    });
+    document.getElementById("btn-levels").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      showScreen("levels");
+    });
+    document.getElementById("btn-record").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      recordClassicEl.textContent = loadBest("classic");
+      recordMazeEl.textContent    = loadBest("maze");
+      showScreen("record");
+    });
+    document.getElementById("btn-back-from-levels").addEventListener("click", (e) => {
+      e.currentTarget.blur(); showScreen("menu");
+    });
+    document.getElementById("btn-back-from-record").addEventListener("click", (e) => {
+      e.currentTarget.blur(); showScreen("menu");
+    });
+    document.getElementById("restart").addEventListener("click", (e) => {
+      e.currentTarget.blur(); startGame(currentLevel);
+    });
+    document.getElementById("btn-back-to-menu").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      cancelAnimationFrame(rafId);
+      gameOver = true;
+      showScreen("menu");
+    });
+
+    // ========== Старт ==========
+    document.addEventListener("keydown", handleKey);
+    buildLevelsList();
+    applyLevelStyle(currentLevel);
+    showScreen("menu");
+  </script>
+</body>
+</html>
