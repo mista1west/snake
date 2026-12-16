@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Snake</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: system-ui, sans-serif;
+      color: #e8f5e9;
+      user-select: none;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(120, 90, 255, 0.25), transparent 55%),
+        radial-gradient(circle at 80% 90%, rgba(40, 200, 220, 0.20), transparent 55%),
+        radial-gradient(circle at 50% 50%, #1a1630 0%, #0b0a17 70%);
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity .35s ease, transform .35s ease;
+    }
+    .screen.active {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* ---------- Меню ---------- */
+    .menu-title {
+      margin: 0;
+      font-size: clamp(56px, 11vw, 128px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      background: linear-gradient(180deg, #d6c8ff 0%, #8b6dff 55%, #4a2fbf 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow:
+        0 0 40px rgba(140, 110, 255, 0.45),
+        0 0 80px rgba(80, 60, 200, 0.25);
+      filter: drop-shadow(0 4px 20px rgba(80, 60, 200, 0.5));
+      white-space: nowrap;
+    }
+    .menu-subtitle {
+      margin: 0 0 28px;
+      font-size: clamp(13px, 1.4vw, 16px);
+      letter-spacing: 0.25em;
+      color: #9d8fe0;
+      text-transform: uppercase;
+      text-align: center;
+    }
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: min(420px, 80vw);
+    }
+    .menu-buttons button {
+      width: 100%;
+      padding: 20px 28px;
+      font-size: clamp(16px, 1.8vw, 20px);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #eae4ff;
+      background: linear-gradient(180deg, #241e44 0%, #171230 100%);
+      border: 1px solid #4b3f8c;
+      border-radius: 14px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform .12s ease, border-color .15s, box-shadow .2s, background .2s;
+    }
+    .menu-buttons button::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(160, 130, 255, 0.35), transparent);
+      transform: translateX(-100%);
+      transition: transform .5s ease;
+    }
+    .menu-buttons button:hover {
+      transform: translateY(-2px);
+      border-color: #8b6dff;
+      background: linear-gradient(180deg, #2d2560 0%, #1c1640 100%);
+      box-shadow: 0 8px 28px rgba(120, 90, 255, 0.35);
+    }
+    .menu-buttons button:hover::before { transform: translateX(100%); }
+    .menu-buttons button:active { transform: translateY(0) scale(0.98); }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 2px;
+      color: #cfc4ff;
+      text-transform: uppercase;
+    }
+
+    /* ---------- Рекорд ---------- */
+    .record-row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+    .record-box {
+      background: #171230;
+      border: 1px solid #3a3070;
+      border-radius: 14px;
+      padding: 26px 40px;
+      text-align: center;
+      box-shadow: 0 10px 40px rgba(120, 90, 255, 0.15);
+      min-width: 200px;
+    }
+    .record-label {
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: #8b7fd0;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .record-value {
+      font-size: 48px;
+      font-weight: bold;
+      color: #cfc4ff;
+      text-shadow: 0 0 20px rgba(140, 110, 255, 0.4);
+    }
+
+    /* ---------- Уровни ---------- */
+    .levels-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: min(420px, 80vw);
+    }
+    .level-card {
+      background: #171230;
+      border: 1px solid #3a3070;
+      border-radius: 12px;
+      padding: 16px 20px;
+      text-align: left;
+      color: #eae4ff;
+      cursor: pointer;
+      transition: background .15s, transform .1s, border-color .15s, box-shadow .2s;
+    }
+    .level-card:hover  {
+      background: #241c48;
+      border-color: #5b4bb0;
+      box-shadow: 0 6px 22px rgba(120, 90, 255, 0.25);
+    }
+    .level-card:active { transform: scale(0.98); }
+    .level-card .name { font-size: 16px; font-weight: bold; color: #cfc4ff; }
+    .level-card .desc { font-size: 13px; color: #8b7fd0; margin-top: 4px; }
+
+    /* ---------- Игра ---------- */
+    #hud { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    #score, #best, #level-name {
+      background: #171230;
+      border: 1px solid #3a3070;
+      color: #cfc4ff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 15px;
+      letter-spacing: 1px;
+    }
+    #best       { color: #ffd54f; }
+    #level-name { color: #a79df0; }
+
+    canvas {
+      border-radius: 14px;
+      transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+    }
+
+    .btn {
+      padding: 10px 22px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: 1px solid #3a3070;
+      background: #171230;
+      color: #cfc4ff;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, transform .1s, box-shadow .2s;
+    }
+    .btn:hover {
+      background: #241c48;
+      border-color: #5b4bb0;
+      box-shadow: 0 4px 18px rgba(120, 90, 255, 0.25);
+    }
+    .btn:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+
+  <!-- ============= МЕНЮ ============= -->
+  <div id="screen-menu" class="screen active">
+    <h1 class="menu-title">🐍SNAKE🐍</h1>
+    <p class="menu-subtitle">Каждое яблоко делает тебя длиннее</p>
+    <div class="menu-buttons">
+      <button id="btn-play">Играть</button>
+      <button id="btn-levels">Уровни</button>
+      <button id="btn-record">Рекорд</button>
+    </div>
+  </div>
+
+  <!-- ============= ВЫБОР УРОВНЯ ============= -->
+  <div id="screen-levels" class="screen">
+    <h1>Выбор уровня</h1>
+    <div class="levels-list" id="levels-list"></div>
+    <button class="btn" id="btn-back-from-levels">В меню</button>
+  </div>
+
+  <!-- ============= РЕКОРД ============= -->
+  <div id="screen-record" class="screen">
+    <h1>Рекорд</h1>
+    <div class="record-row">
+      <div class="record-box">
+        <div class="record-label">Классика</div>
+        <div id="record-classic" class="record-value">0</div>
+      </div>
+      <div class="record-box">
+        <div class="record-label">Лабиринт</div>
+        <div id="record-maze" class="record-value">0</div>
+      </div>
+    </div>
+    <button class="btn" id="btn-back-from-record">В меню</button>
+  </div>
+
+  <!-- ============= ИГРА ============= -->
+  <div id="screen-game" class="screen">
+    <div id="hud">
+      <div id="level-name">Уровень: Классика</div>
+      <div id="score">Очки: 0</div>
+      <div id="best">Рекорд: 0</div>
+    </div>
+    <canvas id="game" width="400" height="400"></canvas>
+    <div style="display:flex; gap:10px;">
+      <button class="btn" id="restart">Заново</button>
+      <button class="btn" id="btn-back-to-menu">В меню</button>
+    </div>
+  </div>
+
+  <script>
+    // ========== DOM ==========
+    const canvas    = document.getElementById("game");
+    const ctx       = canvas.getContext("2d");
+    const scoreEl   = document.getElementById("score");
+    const bestEl    = document.getElementById("best");
+    const levelNameEl = document.getElementById("level-name");
+    const levelsListEl = document.getElementById("levels-list");
+    const recordClassicEl = document.getElementById("record-classic");
+    const recordMazeEl    = document.getElementById("record-maze");
+
+    const screens = {
+      menu:   document.getElementById("screen-menu"),
+      levels: document.getElementById("screen-levels"),
+      record: document.getElementById("screen-record"),
+      game:   document.getElementById("screen-game"),
+    };
+
+    // ========== Константы ==========
+    const cell = 20;
+    const cols = 20;
+    const rows = 20;
+    const STEP_MS = 120;
+
+    // ========== КОНФИГ УРОВНЕЙ ==========
+    const LEVELS = {
+      classic: {
+        name: "Классика",
+        desc: "Пустое поле. Собирай яблоки.",
+        colors: {
+          bgA: "#0f1a14",
+          bgB: "#0d1710",
+          snakeHead: [165, 255, 176],
+          snakeTail: [31, 122, 63],
+          food:      "#ff5252",
+          foodGlow:  "#e74c3c",
+          wall:      null,
+          canvasBg:  "#0f1a14",
+          border:    "#2e4a38",
+          ring:      "#0a120d",
+        },
+        walls: [],
+        start: { x: 10, y: 10 },
+      },
+
+      maze: {
+        name: "Лабиринт",
+        desc: "Пара стен по углам. Полегче, чем кажется.",
+        colors: {
+          bgA: "#151325",
+          bgB: "#121022",
+          snakeHead: [186, 156, 255],
+          snakeTail: [80,  50,  160],
+          food:      "#26e0b0",
+          foodGlow:  "#0fa080",
+          wall:      "#3b2c66",
+          canvasBg:  "#151325",
+          border:    "#4b3a80",
+          ring:      "#0e0c1c",
+        },
+        walls: (() => {
+          const w = [];
+          for (let x = 2; x <= 4; x++)   w.push({ x, y: 2 });
+          for (let x = 15; x <= 17; x++) w.push({ x, y: 2 });
+          for (let x = 2; x <= 4; x++)   w.push({ x, y: 17 });
+          for (let x = 15; x <= 17; x++) w.push({ x, y: 17 });
+          for (let y = 7; y <= 9; y++)   w.push({ x: 4,  y });
+          for (let y = 10; y <= 12; y++) w.push({ x: 15, y });
+          return w;
+        })(),
+        start: { x: 10, y: 10 },
+      },
+    };
+
+    // ========== Состояние ==========
+    let currentLevel = "classic";
+    let snake, prevSnake, dir, turnQueue, food, score, gameOver, pop = 0;
+    let rafId = null, lastTime = 0, acc = 0;
+
+    // бонусная ягода
+    let bonus = null;
+    let eaten = 0;
+    let nextBonusAt = 3;
+    const BONUS_TTL_MS = 4500;
+
+    // ========== Рекорд ==========
+    function bestKey(levelId) { return "snake_best_" + levelId; }
+    function loadBest(levelId) {
+      const v = parseInt(localStorage.getItem(bestKey(levelId)) || "0", 10);
+      return isNaN(v) ? 0 : v;
+    }
+    function saveBest(levelId, v) {
+      localStorage.setItem(bestKey(levelId), String(v));
+    }
+
+    // ========== Экраны ==========
+    function showScreen(name) {
+      Object.entries(screens).forEach(([id, el]) => {
+        el.classList.toggle("active", id === name);
+      });
+    }
+
+    // ========== Палитра canvas ==========
+    function applyLevelStyle(levelId) {
+      const c = LEVELS[levelId].colors;
+      canvas.style.background = c.canvasBg;
+      canvas.style.borderColor = c.border;
+      canvas.style.boxShadow = `0 0 0 4px ${c.ring}, 0 10px 40px ${c.wall ?? "rgba(46,204,113,0.15)"}44`;
+    }
+
+    // ========== Список уровней ==========
+    function buildLevelsList() {
+      levelsListEl.innerHTML = "";
+      for (const id of Object.keys(LEVELS)) {
+        const lv = LEVELS[id];
+        const card = document.createElement("button");
+        card.className = "level-card";
+        card.innerHTML = `<div class="name">${lv.name}</div><div class="desc">${lv.desc}</div>`;
+        card.addEventListener("click", (e) => {
+          e.currentTarget.blur();
+          startGame(id);
+        });
+        levelsListEl.appendChild(card);
+      }
+    }
+
+    // ========== Запуск игры ==========
+    function startGame(levelId) {
+      currentLevel = levelId || currentLevel;
+      const lv = LEVELS[currentLevel];
+
+      applyLevelStyle(currentLevel);
+      showScreen("game");
+
+      levelNameEl.textContent = "Уровень: " + lv.name;
+      bestEl.textContent = "Рекорд: " + loadBest(currentLevel);
+
+      snake = [{ ...lv.start }];
+      prevSnake = snake.map(s => ({ ...s }));
+      dir = { x: 1, y: 0 };
+      turnQueue = [];
+      score = 0;
+      gameOver = false;
+      pop = 0;
+
+      bonus = null;
+      eaten = 0;
+      nextBonusAt = 3 + Math.floor(Math.random() * 3);
+
+      scoreEl.textContent = "Очки: 0";
+
+      spawnFood();
+
+      lastTime = performance.now();
+      acc = 0;
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    // ========== Еда ==========
+    function isWall(x, y) {
+      return LEVELS[currentLevel].walls.some(w => w.x === x && w.y === y);
+    }
+
+    function spawnFood() {
+      const walls = LEVELS[currentLevel].walls;
+      while (true) {
+        const x = Math.floor(Math.random() * cols);
+        const y = Math.floor(Math.random() * rows);
+        if (snake.some(s => s.x === x && s.y === y)) continue;
+        if (walls.some(w => w.x === x && w.y === y)) continue;
+        if (bonus && bonus.x === x && bonus.y === y) continue;
+        food = { x, y };
+        return;
+      }
+    }
+
+    function spawnBonus() {
+      const walls = LEVELS[currentLevel].walls;
+      while (true) {
+        const x = Math.floor(Math.random() * cols);
+        const y = Math.floor(Math.random() * rows);
+        if (snake.some(s => s.x === x && s.y === y)) continue;
+        if (walls.some(w => w.x === x && w.y === y)) continue;
+        if (food.x === x && food.y === y) continue;
+        bonus = { x, y, ttl: BONUS_TTL_MS };
+        return;
+      }
+    }
+
+    // ========== Цикл ==========
+    function loop(now) {
+      if (gameOver) return;
+
+      const dt = now - lastTime;
+      lastTime = now;
+      acc += dt;
+
+      if (bonus) {
+        bonus.ttl -= dt;
+        if (bonus.ttl <= 0) bonus = null;
+      }
+
+      while (acc >= STEP_MS) {
+        acc -= STEP_MS;
+        step();
+        if (gameOver) { draw(0); return; }
+      }
+
+      draw(acc / STEP_MS);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function step() {
+      if (turnQueue.length > 0) dir = turnQueue.shift();
+
+      const head = {
+        x: (snake[0].x + dir.x + cols) % cols,
+        y: (snake[0].y + dir.y + rows) % rows
+      };
+
+      if (snake.some(s => s.x === head.x && s.y === head.y)) { endGame(); return; }
+      if (isWall(head.x, head.y)) { endGame(); return; }
+
+      prevSnake = snake.map(s => ({ ...s }));
+      snake.unshift(head);
+
+      let ate = false;
+
+      if (head.x === food.x && head.y === food.y) {
+        score++;
+        eaten++;
+        spawnFood();
+        pop = 6;
+        ate = true;
+
+        if (!bonus && eaten >= nextBonusAt) {
+          spawnBonus();
+          eaten = 0;
+          nextBonusAt = 3 + Math.floor(Math.random() * 3);
+        }
+      }
+
+      if (bonus && head.x === bonus.x && head.y === bonus.y) {
+        score += 3;
+        bonus = null;
+        pop = 10;
+        ate = true;
+      }
+
+      scoreEl.textContent = "Очки: " + score;
+      if (!ate) snake.pop();
+    }
+
+    // ========== Отрисовка ==========
+    function draw(progress = 0) {
+      const lv = LEVELS[currentLevel];
+      const c = lv.colors;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          ctx.fillStyle = (x + y) % 2 === 0 ? c.bgA : c.bgB;
+          ctx.fillRect(x * cell, y * cell, cell, cell);
+        }
+      }
+
+      if (c.wall) {
+        for (const w of lv.walls) {
+          ctx.fillStyle = c.wall;
+          ctx.beginPath();
+          ctx.roundRect(w.x * cell + 1, w.y * cell + 1, cell - 2, cell - 2, 5);
+          ctx.fill();
+
+          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.beginPath();
+          ctx.roundRect(w.x * cell + 3, w.y * cell + 3, cell - 10, 4, 2);
+          ctx.fill();
+        }
+      }
+
+      // еда
+      const pulse = 1 + pop * 0.08;
+      const fx = food.x * cell + cell / 2;
+      const fy = food.y * cell + cell / 2;
+      const r = (cell / 2 - 2) * pulse;
+
+      ctx.save();
+      ctx.shadowColor = c.foodGlow;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = c.food;
+      ctx.beginPath();
+      ctx.arc(fx, fy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = "#6d4c41";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - r);
+      ctx.lineTo(fx + 3, fy - r - 4);
+      ctx.stroke();
+
+      // бонусная ягода
+      if (bonus) {
+        const blink = bonus.ttl < 1500 ? (Math.floor(bonus.ttl / 150) % 2 === 0 ? 1 : 0.35) : 1;
+        const bx = bonus.x * cell + cell / 2;
+        const by = bonus.y * cell + cell / 2;
+        const br = cell * 0.62;
+
+        ctx.save();
+        ctx.globalAlpha = blink;
+        ctx.shadowColor = "#ffd54f";
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = "#ffe27a";
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        ctx.beginPath();
+        ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#6d4c41";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - br);
+        ctx.lineTo(bx + 3, by - br - 5);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // интерполяция змейки
+      function lerpPos(a, b, t) {
+        let dx = b.x - a.x, dy = b.y - a.y;
+        if (dx >  cols / 2) dx -= cols;
+        if (dx < -cols / 2) dx += cols;
+        if (dy >  rows / 2) dy -= rows;
+        if (dy < -rows / 2) dy += rows;
+        return { x: a.x + dx * t, y: a.y + dy * t };
+      }
+
+      const n = snake.length;
+      const [hr, hg, hb] = c.snakeHead;
+      const [tr, tg, tb] = c.snakeTail;
+
+      for (let i = 0; i < n; i++) {
+        const cur = snake[i];
+        const prev = prevSnake[i] || cur;
+        const pos = lerpPos(prev, cur, progress);
+
+        const t = n === 1 ? 0 : i / (n - 1);
+        const rr = Math.round(hr + (tr - hr) * t);
+        const gg = Math.round(hg + (tg - hg) * t);
+        const bb = Math.round(hb + (tb - hb) * t);
+        ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+
+        const pad = 1.5;
+        const px = pos.x * cell + pad;
+        const py = pos.y * cell + pad;
+        const size = cell - pad * 2;
+        const radius = i === 0 ? 8 : 6;
+
+        ctx.beginPath();
+        ctx.roundRect(px, py, size, size, radius);
+        ctx.fill();
+      }
+
+      const headCur  = snake[0];
+      const headPrev = prevSnake[0] || headCur;
+      const hp = lerpPos(headPrev, headCur, progress);
+      const hx = hp.x * cell + cell / 2;
+      const hy = hp.y * cell + cell / 2;
+
+      ctx.fillStyle = "#0d1710";
+      ctx.beginPath();
+      ctx.arc(hx - 3, hy - 3, 1.8, 0, Math.PI * 2);
+      ctx.arc(hx + 3, hy - 3, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (pop > 0) pop--;
+
+      // ========== Большой таймер бонуса внизу экрана ==========
+      if (bonus) {
+        const pad = 14;
+        const barH = 18;
+        const barY = canvas.height - pad - barH;
+        const barX = pad;
+        const barW = canvas.width - pad * 2;
+        const ratio = Math.max(0, bonus.ttl / BONUS_TTL_MS);
+
+        ctx.save();
+
+        // подложка
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, barH / 2);
+        ctx.fill();
+
+        // заполнение
+        ctx.fillStyle = "#ffe27a";
+        ctx.shadowColor = "#ffd54f";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, Math.max(barH, barW * ratio), barH, barH / 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // обводка
+        ctx.strokeStyle = "rgba(255, 226, 122, 0.6)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, barH / 2);
+        ctx.stroke();
+
+        // подпись
+        ctx.fillStyle = "#1a1430";
+        ctx.font = "bold 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("БОНУС", canvas.width / 2, barY + barH / 2 + 1);
+
+        ctx.restore();
+      }
+
+      // Game Over
+      if (gameOver) {
+        ctx.fillStyle = "rgba(5, 10, 8, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ff5252";
+        ctx.font = "bold 34px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 20);
+        ctx.fillStyle = "#b9f6ca";
+        ctx.font = "18px system-ui, sans-serif";
+        ctx.fillText("Очки: " + score, canvas.width / 2, canvas.height / 2 + 16);
+
+        if (score > 0 && score >= loadBest(currentLevel)) {
+          ctx.fillStyle = "#ffd54f";
+          ctx.fillText("Новый рекорд!", canvas.width / 2, canvas.height / 2 + 44);
+        }
+      }
+    }
+
+    // ========== Управление (только стрелки) ==========
+    function handleKey(e) {
+      if (!screens.game.classList.contains("active")) return;
+      if (gameOver || e.repeat) return;
+
+      const key = e.key;
+
+      let newDir = null;
+      if (key === "ArrowLeft")  newDir = { x: -1, y: 0 };
+      if (key === "ArrowRight") newDir = { x: 1,  y: 0 };
+      if (key === "ArrowUp")    newDir = { x: 0,  y: -1 };
+      if (key === "ArrowDown")  newDir = { x: 0,  y: 1 };
+      if (key.startsWith("Arrow")) e.preventDefault();
+      if (!newDir) return;
+
+      const last = turnQueue.length > 0 ? turnQueue[turnQueue.length - 1] : dir;
+      if (last.x + newDir.x === 0 && last.y + newDir.y === 0) return;
+
+      if (turnQueue.length < 2) turnQueue.push(newDir);
+      if (acc < STEP_MS - 30) acc = STEP_MS - 30;
+    }
+
+    function endGame() {
+      gameOver = true;
+      cancelAnimationFrame(rafId);
+      if (score > loadBest(currentLevel)) saveBest(currentLevel, score);
+      bestEl.textContent = "Рекорд: " + loadBest(currentLevel);
+      draw(0);
+    }
+
+    // ========== Кнопки ==========
+    document.getElementById("btn-play").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      startGame(currentLevel);
+    });
+    document.getElementById("btn-levels").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      showScreen("levels");
+    });
+    document.getElementById("btn-record").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      recordClassicEl.textContent = loadBest("classic");
+      recordMazeEl.textContent    = loadBest("maze");
+      showScreen("record");
+    });
+    document.getElementById("btn-back-from-levels").addEventListener("click", (e) => {
+      e.currentTarget.blur(); showScreen("menu");
+    });
+    document.getElementById("btn-back-from-record").addEventListener("click", (e) => {
+      e.currentTarget.blur(); showScreen("menu");
+    });
+    document.getElementById("restart").addEventListener("click", (e) => {
+      e.currentTarget.blur(); startGame(currentLevel);
+    });
+    document.getElementById("btn-back-to-menu").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      cancelAnimationFrame(rafId);
+      gameOver = true;
+      showScreen("menu");
+    });
+
+    // ========== Старт ==========
+    document.addEventListener("keydown", handleKey);
+    buildLevelsList();
+    applyLevelStyle(currentLevel);
+    showScreen("menu");
+  </script>
+</body>
+</html>
