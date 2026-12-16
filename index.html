@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Snake</title>
   <style>
     * { box-sizing: border-box; }
@@ -10,12 +11,14 @@
       margin: 0;
       height: 100%;
       overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
       font-family: system-ui, sans-serif;
       color: #e8f5e9;
       user-select: none;
+      touch-action: none;
       background:
         radial-gradient(circle at 20% 10%, rgba(120, 90, 255, 0.25), transparent 55%),
         radial-gradient(circle at 80% 90%, rgba(40, 200, 220, 0.20), transparent 55%),
@@ -35,6 +38,7 @@
       transform: translateY(12px);
       pointer-events: none;
       transition: opacity .35s ease, transform .35s ease;
+      overflow-y: auto;
     }
     .screen.active {
       opacity: 1;
@@ -45,7 +49,7 @@
     /* ---------- Меню ---------- */
     .menu-title {
       margin: 0;
-      font-size: clamp(56px, 11vw, 128px);
+      font-size: clamp(48px, 12vw, 128px);
       font-weight: 900;
       letter-spacing: 0.08em;
       line-height: 1;
@@ -61,7 +65,7 @@
     }
     .menu-subtitle {
       margin: 0 0 28px;
-      font-size: clamp(13px, 1.4vw, 16px);
+      font-size: clamp(12px, 1.4vw, 16px);
       letter-spacing: 0.25em;
       color: #9d8fe0;
       text-transform: uppercase;
@@ -71,12 +75,12 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
-      width: min(420px, 80vw);
+      width: min(420px, 86vw);
     }
     .menu-buttons button {
       width: 100%;
-      padding: 20px 28px;
-      font-size: clamp(16px, 1.8vw, 20px);
+      padding: 18px 28px;
+      font-size: clamp(15px, 1.8vw, 20px);
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -112,6 +116,7 @@
       letter-spacing: 2px;
       color: #cfc4ff;
       text-transform: uppercase;
+      text-align: center;
     }
 
     /* ---------- Рекорд ---------- */
@@ -120,10 +125,10 @@
       background: #171230;
       border: 1px solid #3a3070;
       border-radius: 14px;
-      padding: 26px 40px;
+      padding: 22px 34px;
       text-align: center;
       box-shadow: 0 10px 40px rgba(120, 90, 255, 0.15);
-      min-width: 200px;
+      min-width: 160px;
     }
     .record-label {
       font-size: 13px;
@@ -133,7 +138,7 @@
       margin-bottom: 8px;
     }
     .record-value {
-      font-size: 48px;
+      font-size: 44px;
       font-weight: bold;
       color: #cfc4ff;
       text-shadow: 0 0 20px rgba(140, 110, 255, 0.4);
@@ -144,7 +149,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      min-width: min(420px, 80vw);
+      width: min(420px, 86vw);
     }
     .level-card {
       background: #171230;
@@ -166,22 +171,47 @@
     .level-card .desc { font-size: 13px; color: #8b7fd0; margin-top: 4px; }
 
     /* ---------- Игра ---------- */
-    #hud { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    #screen-game {
+      justify-content: center;
+      gap: 10px;
+      padding: 10px;
+    }
+    #hud { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
     #score, #best, #level-name {
       background: #171230;
       border: 1px solid #3a3070;
       color: #cfc4ff;
-      padding: 6px 14px;
+      padding: 5px 12px;
       border-radius: 999px;
-      font-size: 15px;
+      font-size: 14px;
       letter-spacing: 1px;
+      white-space: nowrap;
     }
     #best       { color: #ffd54f; }
     #level-name { color: #a79df0; }
 
+    .canvas-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      flex: 0 1 auto;
+    }
+
     canvas {
       border-radius: 14px;
+      display: block;
+      touch-action: none;
+      max-width: 100%;
+      max-height: 100%;
       transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+    }
+
+    .game-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
     }
 
     .btn {
@@ -200,6 +230,60 @@
       box-shadow: 0 4px 18px rgba(120, 90, 255, 0.25);
     }
     .btn:active { transform: scale(0.96); }
+
+    /* ---------- D-pad (только для тач-устройств) ---------- */
+    .dpad {
+      display: none;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(3, 64px);
+      gap: 8px;
+      margin-top: 4px;
+      justify-content: center;
+    }
+    .dpad button {
+      background: #171230;
+      border: 1px solid #4b3f8c;
+      border-radius: 14px;
+      color: #cfc4ff;
+      font-size: 26px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .1s, transform .05s;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: none;
+    }
+    .dpad button:active {
+      background: #2d2560;
+      transform: scale(0.94);
+    }
+    .dpad .up    { grid-column: 2; grid-row: 1; }
+    .dpad .left  { grid-column: 1; grid-row: 2; }
+    .dpad .down  { grid-column: 2; grid-row: 3; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+
+    @media (hover: none) and (pointer: coarse) {
+      .dpad { display: grid; }
+    }
+
+    /* ---------- Мобильная адаптация ---------- */
+    @media (max-width: 600px) {
+      .record-row { flex-direction: column; align-items: center; }
+      .record-box { width: 86vw; }
+      #screen-game { padding: 6px; gap: 8px; }
+      #hud { gap: 6px; }
+      #score, #best, #level-name { font-size: 12px; padding: 4px 10px; }
+      .game-controls .btn { padding: 8px 16px; font-size: 14px; }
+    }
+
+    /* Для невысоких экранов (телефон в landscape) — скрываем лишнее */
+    @media (max-height: 500px) {
+      .menu-subtitle { display: none; }
+      .menu-title { font-size: clamp(40px, 10vw, 80px); }
+    }
   </style>
 </head>
 <body>
@@ -245,10 +329,18 @@
       <div id="score">Очки: 0</div>
       <div id="best">Рекорд: 0</div>
     </div>
-    <canvas id="game" width="400" height="400"></canvas>
-    <div style="display:flex; gap:10px;">
+    <div class="canvas-wrap">
+      <canvas id="game" width="400" height="400"></canvas>
+    </div>
+    <div class="game-controls">
       <button class="btn" id="restart">Заново</button>
       <button class="btn" id="btn-back-to-menu">В меню</button>
+    </div>
+    <div class="dpad" id="dpad">
+      <button class="up"    data-dir="up"    aria-label="Вверх">▲</button>
+      <button class="left"  data-dir="left"  aria-label="Влево">◀</button>
+      <button class="down"  data-dir="down"  aria-label="Вниз">▼</button>
+      <button class="right" data-dir="right" aria-label="Вправо">▶</button>
     </div>
   </div>
 
@@ -352,6 +444,7 @@
       Object.entries(screens).forEach(([id, el]) => {
         el.classList.toggle("active", id === name);
       });
+      if (name === "game") resizeCanvas();
     }
 
     // ========== Палитра canvas ==========
@@ -361,6 +454,34 @@
       canvas.style.borderColor = c.border;
       canvas.style.boxShadow = `0 0 0 4px ${c.ring}, 0 10px 40px ${c.wall ?? "rgba(46,204,113,0.15)"}44`;
     }
+
+    // ========== Адаптация размера canvas ==========
+    function resizeCanvas() {
+      if (!screens.game.classList.contains("active")) return;
+
+      const wrap = canvas.parentElement;
+      const wrapW = wrap.clientWidth;
+      const hudH = document.getElementById("hud").offsetHeight;
+      const controlsH = document.querySelector(".game-controls").offsetHeight;
+      const dpad = document.getElementById("dpad");
+      const dpadVisible = getComputedStyle(dpad).display !== "none";
+      const dpadH = dpadVisible ? dpad.offsetHeight + 8 : 0;
+
+      const availW = wrapW - 4;
+      const availH = window.innerHeight - hudH - controlsH - dpadH - 60;
+      const size = Math.max(160, Math.floor(Math.min(availW, availH)));
+
+      if (canvas.width !== size || canvas.height !== size) {
+        canvas.width = size;
+        canvas.height = size;
+        canvas.style.width = size + "px";
+        canvas.style.height = size + "px";
+        if (snake) draw(0);
+      }
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 200));
 
     // ========== Список уровней ==========
     function buildLevelsList() {
@@ -385,6 +506,7 @@
 
       applyLevelStyle(currentLevel);
       showScreen("game");
+      resizeCanvas();
 
       levelNameEl.textContent = "Уровень: " + lv.name;
       bestEl.textContent = "Рекорд: " + loadBest(currentLevel);
@@ -511,12 +633,17 @@
       const lv = LEVELS[currentLevel];
       const c = lv.colors;
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const W = canvas.width;
+      const H = canvas.height;
+      const cw = W / cols;
+      const ch = H / rows;
+
+      ctx.clearRect(0, 0, W, H);
 
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
           ctx.fillStyle = (x + y) % 2 === 0 ? c.bgA : c.bgB;
-          ctx.fillRect(x * cell, y * cell, cell, cell);
+          ctx.fillRect(x * cw, y * ch, cw, ch);
         }
       }
 
@@ -524,21 +651,21 @@
         for (const w of lv.walls) {
           ctx.fillStyle = c.wall;
           ctx.beginPath();
-          ctx.roundRect(w.x * cell + 1, w.y * cell + 1, cell - 2, cell - 2, 5);
+          ctx.roundRect(w.x * cw + 1, w.y * ch + 1, cw - 2, ch - 2, 5);
           ctx.fill();
 
           ctx.fillStyle = "rgba(255,255,255,0.06)";
           ctx.beginPath();
-          ctx.roundRect(w.x * cell + 3, w.y * cell + 3, cell - 10, 4, 2);
+          ctx.roundRect(w.x * cw + 3, w.y * ch + 3, cw - 10, 4, 2);
           ctx.fill();
         }
       }
 
       // еда
       const pulse = 1 + pop * 0.08;
-      const fx = food.x * cell + cell / 2;
-      const fy = food.y * cell + cell / 2;
-      const r = (cell / 2 - 2) * pulse;
+      const fx = food.x * cw + cw / 2;
+      const fy = food.y * ch + ch / 2;
+      const r = (Math.min(cw, ch) / 2 - 2) * pulse;
 
       ctx.save();
       ctx.shadowColor = c.foodGlow;
@@ -559,9 +686,9 @@
       // бонусная ягода
       if (bonus) {
         const blink = bonus.ttl < 1500 ? (Math.floor(bonus.ttl / 150) % 2 === 0 ? 1 : 0.35) : 1;
-        const bx = bonus.x * cell + cell / 2;
-        const by = bonus.y * cell + cell / 2;
-        const br = cell * 0.62;
+        const bx = bonus.x * cw + cw / 2;
+        const by = bonus.y * ch + ch / 2;
+        const br = Math.min(cw, ch) * 0.62;
 
         ctx.save();
         ctx.globalAlpha = blink;
@@ -614,9 +741,9 @@
         ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
 
         const pad = 1.5;
-        const px = pos.x * cell + pad;
-        const py = pos.y * cell + pad;
-        const size = cell - pad * 2;
+        const px = pos.x * cw + pad;
+        const py = pos.y * ch + pad;
+        const size = Math.min(cw, ch) - pad * 2;
         const radius = i === 0 ? 8 : 6;
 
         ctx.beginPath();
@@ -627,8 +754,8 @@
       const headCur  = snake[0];
       const headPrev = prevSnake[0] || headCur;
       const hp = lerpPos(headPrev, headCur, progress);
-      const hx = hp.x * cell + cell / 2;
-      const hy = hp.y * cell + cell / 2;
+      const hx = hp.x * cw + cw / 2;
+      const hy = hp.y * ch + ch / 2;
 
       ctx.fillStyle = "#0d1710";
       ctx.beginPath();
@@ -642,20 +769,18 @@
       if (bonus) {
         const pad = 14;
         const barH = 18;
-        const barY = canvas.height - pad - barH;
+        const barY = H - pad - barH;
         const barX = pad;
-        const barW = canvas.width - pad * 2;
+        const barW = W - pad * 2;
         const ratio = Math.max(0, bonus.ttl / BONUS_TTL_MS);
 
         ctx.save();
 
-        // подложка
         ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
         ctx.beginPath();
         ctx.roundRect(barX, barY, barW, barH, barH / 2);
         ctx.fill();
 
-        // заполнение
         ctx.fillStyle = "#ffe27a";
         ctx.shadowColor = "#ffd54f";
         ctx.shadowBlur = 14;
@@ -664,19 +789,17 @@
         ctx.fill();
         ctx.shadowBlur = 0;
 
-        // обводка
         ctx.strokeStyle = "rgba(255, 226, 122, 0.6)";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.roundRect(barX, barY, barW, barH, barH / 2);
         ctx.stroke();
 
-        // подпись
         ctx.fillStyle = "#1a1430";
         ctx.font = "bold 12px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("БОНУС", canvas.width / 2, barY + barH / 2 + 1);
+        ctx.fillText("БОНУС", W / 2, barY + barH / 2 + 1);
 
         ctx.restore();
       }
@@ -684,37 +807,27 @@
       // Game Over
       if (gameOver) {
         ctx.fillStyle = "rgba(5, 10, 8, 0.75)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = "#ff5252";
         ctx.font = "bold 34px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
-        ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 20);
+        ctx.fillText("GAME OVER", W / 2, H / 2 - 20);
         ctx.fillStyle = "#b9f6ca";
         ctx.font = "18px system-ui, sans-serif";
-        ctx.fillText("Очки: " + score, canvas.width / 2, canvas.height / 2 + 16);
+        ctx.fillText("Очки: " + score, W / 2, H / 2 + 16);
 
         if (score > 0 && score >= loadBest(currentLevel)) {
           ctx.fillStyle = "#ffd54f";
-          ctx.fillText("Новый рекорд!", canvas.width / 2, canvas.height / 2 + 44);
+          ctx.fillText("Новый рекорд!", W / 2, H / 2 + 44);
         }
       }
     }
 
-    // ========== Управление (только стрелки) ==========
-    function handleKey(e) {
+    // ========== Управление ==========
+    function queueDirection(newDir) {
       if (!screens.game.classList.contains("active")) return;
-      if (gameOver || e.repeat) return;
-
-      const key = e.key;
-
-      let newDir = null;
-      if (key === "ArrowLeft")  newDir = { x: -1, y: 0 };
-      if (key === "ArrowRight") newDir = { x: 1,  y: 0 };
-      if (key === "ArrowUp")    newDir = { x: 0,  y: -1 };
-      if (key === "ArrowDown")  newDir = { x: 0,  y: 1 };
-      if (key.startsWith("Arrow")) e.preventDefault();
-      if (!newDir) return;
+      if (gameOver || !newDir) return;
 
       const last = turnQueue.length > 0 ? turnQueue[turnQueue.length - 1] : dir;
       if (last.x + newDir.x === 0 && last.y + newDir.y === 0) return;
@@ -723,50 +836,10 @@
       if (acc < STEP_MS - 30) acc = STEP_MS - 30;
     }
 
-    function endGame() {
-      gameOver = true;
-      cancelAnimationFrame(rafId);
-      if (score > loadBest(currentLevel)) saveBest(currentLevel, score);
-      bestEl.textContent = "Рекорд: " + loadBest(currentLevel);
-      draw(0);
-    }
+    function handleKey(e) {
+      if (!screens.game.classList.contains("active")) return;
+      if (gameOver || e.repeat) return;
 
-    // ========== Кнопки ==========
-    document.getElementById("btn-play").addEventListener("click", (e) => {
-      e.currentTarget.blur();
-      startGame(currentLevel);
-    });
-    document.getElementById("btn-levels").addEventListener("click", (e) => {
-      e.currentTarget.blur();
-      showScreen("levels");
-    });
-    document.getElementById("btn-record").addEventListener("click", (e) => {
-      e.currentTarget.blur();
-      recordClassicEl.textContent = loadBest("classic");
-      recordMazeEl.textContent    = loadBest("maze");
-      showScreen("record");
-    });
-    document.getElementById("btn-back-from-levels").addEventListener("click", (e) => {
-      e.currentTarget.blur(); showScreen("menu");
-    });
-    document.getElementById("btn-back-from-record").addEventListener("click", (e) => {
-      e.currentTarget.blur(); showScreen("menu");
-    });
-    document.getElementById("restart").addEventListener("click", (e) => {
-      e.currentTarget.blur(); startGame(currentLevel);
-    });
-    document.getElementById("btn-back-to-menu").addEventListener("click", (e) => {
-      e.currentTarget.blur();
-      cancelAnimationFrame(rafId);
-      gameOver = true;
-      showScreen("menu");
-    });
-
-    // ========== Старт ==========
-    document.addEventListener("keydown", handleKey);
-    buildLevelsList();
-    applyLevelStyle(currentLevel);
-    showScreen("menu");
-  </script>
-</body>
-</html>
+      const key = e.key;
+      let newDir = null;
+      if (key === "ArrowLeft")  newDir = { x: -1
